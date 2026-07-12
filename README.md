@@ -1,0 +1,66 @@
+# HackerNews ThreadForge
+
+ThreadForge is a production-oriented medallion data product that ingests Hacker News recursively and serves analytics-ready APIs.
+
+## Current implementation status
+
+**Phase 1 — Complete**
+- Monorepo npm workspaces scaffold with CI workflow
+- Backend Fastify service with typed config, health, and status endpoints
+- Bronze ingestion worker: recursive BFS async fetch with bounded concurrency, timeout, retry, exponential backoff + jitter, idempotency keys, and checksum-based deduplication
+- PostgreSQL raw response sink wired to `raw_responses` table via idempotent `ON CONFLICT DO NOTHING`
+
+**Phase 2 — Complete**
+- Silver transform worker consuming the `hn-transform` BullMQ queue
+- HN item parser: resolves story / comment / job types into strongly typed domain objects
+- BFS comment sorter: ensures parent comments are always written before children
+- Transactional upserts into `users`, `stories`, `comments` tables
+- Closure table builder: builds full ancestry chain for every new comment using the standard two-query insert pattern
+- Three PostgreSQL migrations: Bronze/Silver schema, Gold materialized view, constraint refinements
+- Data strategy documentation in `docs/DATA_STRATEGY.md`
+
+## Repository layout
+
+- backend: Fastify API service
+- workers: ingestion and background workers
+- database: SQL migrations and data model artifacts
+- frontend: reserved for UI implementation
+- tests: consolidated test assets
+- docs: architecture and operational documentation
+- scripts: operational helper scripts
+
+## Local development
+
+### 1. Install dependencies
+
+npm install
+
+### 2. Start local infrastructure
+
+docker compose up -d
+
+### 3. Apply migrations
+
+chmod +x scripts/apply-migrations.sh
+./scripts/apply-migrations.sh
+
+### 4. Run backend
+
+npm run dev --workspace backend
+
+### 5. Run workers
+
+npm run dev --workspace workers
+
+## Environment files
+
+Copy the following example files:
+
+- backend/.env.example
+- workers/.env.example
+
+## Next implementation steps
+
+- Phase 3: Gold semantic API endpoints (`GET /story/{id}/tree`, `GET /story/{id}/metrics`, `GET /analytics/trending`)
+- Phase 4: Frontend collapsible threaded UI with analytics panel
+- Phase 5: Observability hardening — structured logging, metrics, distributed tracing

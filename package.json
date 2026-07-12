@@ -1,0 +1,19 @@
+{
+  "name": "hackernews-threadforge",
+  "version": "1.0.0",
+  "description": "HackerNews ThreadForge monorepo",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "workers"
+  ],
+  "scripts": {
+    "bootstrap": "npm install",
+    "dev": "npm run dev --workspace backend",
+    "dev:workers": "npm run dev --workspace workers",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}
