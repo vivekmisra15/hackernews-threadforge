@@ -24,7 +24,7 @@ ThreadForge is a production-oriented medallion data product that ingests Hacker 
 - backend: Fastify API service
 - workers: ingestion and background workers
 - database: SQL migrations and data model artifacts
-- frontend: reserved for UI implementation
+- frontend: React + Vite + Tailwind UI
 - tests: consolidated test assets
 - docs: architecture and operational documentation
 - scripts: operational helper scripts
@@ -52,6 +52,10 @@ npm run dev --workspace backend
 
 npm run dev --workspace workers
 
+### 6. Run frontend
+
+npm run dev --workspace frontend
+
 ## Environment files
 
 Copy the following example files:
@@ -69,7 +73,17 @@ Copy the following example files:
 - Silver worker now refreshes `story_metrics` view concurrently after each transform job
 - Unit tests for tree assembler (9 cases including orphans, maxDepth pruning, large trees)
 
+**Phase 4 — Complete**
+- React 18 + Vite + TypeScript frontend with Tailwind CSS
+- Modern card-based design with dark mode toggle (system preference detection + localStorage)
+- Trending page (`/`): ranked story cards with score, comments, author, time ago, pagination
+- Story page (`/story/:id`): story header with external link, metrics panel (4-stat grid + depth distribution bar chart), recursive collapsible comment thread
+- Comment threading: depth-based color-cycling borders, auto-collapse at depth > 3, `[-]/[+]` toggle with reply count, raw HTML rendering for HN comment markup
+- TanStack Query for data fetching with 60s stale time and automatic parallel queries
+- Vite dev proxy forwarding `/v1/*` to backend; `@fastify/cors` registered for production
+- Shared components: loading spinner, skeleton cards, error/empty states, pagination
+- Production build: 220KB JS + 18KB CSS (70KB + 4KB gzipped)
+
 ## Next implementation steps
 
-- Phase 4: Frontend collapsible threaded UI with analytics panel
 - Phase 5: Observability hardening — structured logging, metrics, distributed tracing

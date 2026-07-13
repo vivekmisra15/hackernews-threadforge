@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import cors from "@fastify/cors";
 
 import { loadConfig } from "./config";
 import { getPool, closePool } from "./db/pool";
@@ -23,6 +24,9 @@ const pool = getPool(config);
 const redis = getRedis(config);
 app.decorate("db", pool);
 app.decorate("redis", redis);
+
+// CORS
+app.register(cors, { origin: true });
 
 // Error handling
 registerErrorHandler(app);
