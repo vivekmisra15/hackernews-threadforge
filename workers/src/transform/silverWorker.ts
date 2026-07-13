@@ -83,6 +83,16 @@ export function createSilverWorker(
 
         await client.query("COMMIT");
 
+        // Refresh materialized view outside transaction so Silver data is
+        // committed even if the refresh fails.
+        try {
+          await pool.query(
+            "REFRESH MATERIALIZED VIEW CONCURRENTLY story_metrics"
+          );
+        } catch (refreshErr) {
+          console.error("[silver] story_metrics refresh failed", refreshErr);
+        }
+
         return {
           processed: true,
           storyId,

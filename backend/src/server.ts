@@ -1,5 +1,14 @@
 import Fastify from "fastify";
+
 import { loadConfig } from "./config";
+import { getPool, closePool } from "./db/pool";
+import { getRedis, closeRedis } from "./redis/client";
+import { registerErrorHandler } from "./errors";
+import "./plugins/types";
+import healthRoutes from "./routes/health";
+import storyTreeRoutes from "./routes/storyTree";
+import storyMetricsRoutes from "./routes/storyMetrics";
+import trendingRoutes from "./routes/trending";
 
 const config = loadConfig();
 
@@ -9,26 +18,35 @@ const app = Fastify({
   }
 });
 
-app.get("/health", async () => {
-  return {
-    status: "ok",
-    service: "threadforge-backend",
-    timestamp: new Date().toISOString()
-  };
-});
+// Decorate with shared clients
+const pool = getPool(config);
+const redis = getRedis(config);
+app.decorate("db", pool);
+app.decorate("redis", redis);
 
-app.get("/v1/status", async () => {
-  return {
-    environment: config.NODE_ENV,
-    dependencies: {
-      databaseUrlConfigured: Boolean(config.DATABASE_URL),
-      redisUrlConfigured: Boolean(config.REDIS_URL)
-    }
-  };
-});
+// Error handling
+registerErrorHandler(app);
+
+// Routes
+app.register(healthRoutes, { config });
+app.register(storyTreeRoutes, { prefix: "/v1" });
+app.register(storyMetricsRoutes, { prefix: "/v1" });
+app.register(trendingRoutes, { prefix: "/v1" });
+
+// Graceful shutdown
+async function shutdown(): Promise<void> {
+  app.log.info("shutting down…");
+  await app.close();
+  await closePool();
+  await closeRedis();
+}
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
 
 async function start(): Promise<void> {
   try {
+    await redis.connect();
     await app.listen({
       host: config.HOST,
       port: config.PORT

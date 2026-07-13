@@ -59,8 +59,17 @@ Copy the following example files:
 - backend/.env.example
 - workers/.env.example
 
+**Phase 3 — Complete**
+- Backend wired to PostgreSQL (connection pool) and Redis (ioredis with TTL caching)
+- Fastify plugin route architecture with shared error contract (`AppError` + `setErrorHandler`)
+- `GET /v1/story/:id/tree` — flat comment fetch with closure table depth, TypeScript tree assembly, age-based Redis cache TTL, optional `maxDepth` query param
+- `GET /v1/story/:id/metrics` — materialized view + supplemental queries (participant count, top-level count, depth distribution)
+- `GET /v1/analytics/trending` — HN gravity decay scoring (`score / (age_hours + 2)^1.5`), 48h window, pagination, 5min Redis cache
+- Migration 004: enriched `story_metrics` materialized view with `participant_count`, `top_level_count`, `time_unix`; partial index for trending query
+- Silver worker now refreshes `story_metrics` view concurrently after each transform job
+- Unit tests for tree assembler (9 cases including orphans, maxDepth pruning, large trees)
+
 ## Next implementation steps
 
-- Phase 3: Gold semantic API endpoints (`GET /story/{id}/tree`, `GET /story/{id}/metrics`, `GET /analytics/trending`)
 - Phase 4: Frontend collapsible threaded UI with analytics panel
 - Phase 5: Observability hardening — structured logging, metrics, distributed tracing
