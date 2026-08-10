@@ -132,6 +132,15 @@ Copy the following example files:
 - Prometheus + Grafana added to `docker-compose.yml` (Prometheus on :9090, Grafana on :3001)
 - `config/prometheus.yml` scrape config targeting backend `/metrics` endpoint
 
+**Phase 6 — Complete**
+- 70 tests, 0 failures across 15 test files using Node.js built-in `node:test` runner — zero added test-framework dependencies
+- Workers unit tests: `backoff`, `idempotencyStore`, `hnItemParser`, `sortCommentsBfs`, `HnTreeFetcher` (41 cases, no infrastructure required)
+- Backend unit tests: `assembleTree` including maxDepth pruning, orphan handling, and performance benchmarks at 1K and 5K nodes (14 cases)
+- Route integration tests: all five Gold API routes tested via Fastify `inject()` with mocked DB and Redis — covers 400/404/200 paths, cache HIT/MISS behaviour, and response shape (25 cases)
+- DB integration tests: closure table SQL correctness and full migration suite verified against a real PostgreSQL instance; skip gracefully when `TEST_DATABASE_URL` is not set (9 cases)
+- CI updated: `postgres:16` service container, migration step, and test step with `TEST_DATABASE_URL` — DB integration tests run on every push
+- Production code change: exported `sortCommentsBfs` from `silverWorker.ts` to make it directly testable
+
 ## Next implementation steps
 
-- Phase 6: Comprehensive testing — unit, integration, API, database, and performance tests
+- Phase 7: Frontend component tests (Vitest + Testing Library) and end-to-end tests (Playwright)
