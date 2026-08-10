@@ -1,6 +1,7 @@
 import Redis from "ioredis";
 
 import { AppConfig } from "../config";
+import { logger } from "../lib/logger";
 
 let redis: Redis | null = null;
 
@@ -12,7 +13,7 @@ export function getRedis(config: AppConfig): Redis {
     });
 
     redis.on("error", (err) => {
-      console.error("[redis] connection error", err);
+      logger.error({ err }, "redis connection error");
     });
   }
   return redis;

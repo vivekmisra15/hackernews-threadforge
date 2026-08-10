@@ -1,5 +1,7 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 
+import { cacheHitsTotal, cacheMissesTotal } from "../lib/metrics";
+
 interface TrendingQuery {
   limit?: string;
   offset?: string;
@@ -16,6 +18,7 @@ export default async function trendingRoutes(app: FastifyInstance): Promise<void
       const cacheKey = `trending:${limit}:${offset}`;
       const cached = await app.redis.get(cacheKey);
       if (cached) {
+        cacheHitsTotal.inc({ key_type: "trending" });
         reply.header("X-Cache", "HIT");
         return JSON.parse(cached);
       }
@@ -73,6 +76,7 @@ export default async function trendingRoutes(app: FastifyInstance): Promise<void
 
       // Cache for 5 minutes
       await app.redis.set(cacheKey, JSON.stringify(response), "EX", 300);
+      cacheMissesTotal.inc({ key_type: "trending" });
       reply.header("X-Cache", "MISS");
 
       return response;

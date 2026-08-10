@@ -7,10 +7,10 @@ export default async function healthRoutes(
   opts: { config: AppConfig }
 ): Promise<void> {
   // Liveness probe — always 200 if the process is alive
-  app.get("/health/live", async () => ({ status: "ok" }));
+  app.get("/health/live", { config: { rateLimit: false } }, async () => ({ status: "ok" }));
 
   // Readiness probe — checks DB and Redis connectivity before accepting traffic
-  app.get("/health/ready", async (_request, reply) => {
+  app.get("/health/ready", { config: { rateLimit: false } }, async (_request, reply) => {
     const checks: Record<string, string> = {};
     let ready = true;
 
@@ -38,13 +38,13 @@ export default async function healthRoutes(
   });
 
   // Backwards-compatible root health endpoint
-  app.get("/health", async () => ({
+  app.get("/health", { config: { rateLimit: false } }, async () => ({
     status: "ok",
     service: "threadforge-backend",
     timestamp: new Date().toISOString()
   }));
 
-  app.get("/v1/status", async () => ({
+  app.get("/v1/status", { config: { rateLimit: false } }, async () => ({
     environment: opts.config.NODE_ENV,
     dependencies: {
       databaseUrlConfigured: Boolean(opts.config.DATABASE_URL),

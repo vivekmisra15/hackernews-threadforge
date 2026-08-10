@@ -1,5 +1,7 @@
 import { FastifyInstance } from "fastify";
 
+import { apiErrorsTotal } from "./lib/metrics";
+
 export class AppError extends Error {
   public readonly statusCode: number;
 
@@ -15,6 +17,8 @@ export function registerErrorHandler(app: FastifyInstance): void {
       error instanceof AppError
         ? error.statusCode
         : error.statusCode ?? 500;
+
+    apiErrorsTotal.inc({ code: String(statusCode) });
 
     const message =
       statusCode >= 500 && process.env.NODE_ENV === "production"

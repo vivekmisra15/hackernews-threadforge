@@ -1,6 +1,7 @@
 import { Pool } from "pg";
 
 import { AppConfig } from "../config";
+import { logger } from "../lib/logger";
 
 let globalPool: Pool | null = null;
 
@@ -14,7 +15,7 @@ export function getPool(config: AppConfig): Pool {
     });
 
     globalPool.on("error", (err) => {
-      console.error("[pg-pool] unexpected error on idle client", err);
+      logger.error({ err }, "pg-pool idle client error");
     });
   }
   return globalPool;

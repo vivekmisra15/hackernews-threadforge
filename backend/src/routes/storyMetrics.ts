@@ -1,6 +1,7 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 
 import { AppError } from "../errors";
+import { cacheHitsTotal, cacheMissesTotal } from "../lib/metrics";
 
 interface StoryParams {
   id: string;
@@ -19,6 +20,7 @@ export default async function storyMetricsRoutes(app: FastifyInstance): Promise<
       const cacheKey = `metrics:${storyId}`;
       const cached = await app.redis.get(cacheKey);
       if (cached) {
+        cacheHitsTotal.inc({ key_type: "story_metrics" });
         reply.header("X-Cache", "HIT");
         return JSON.parse(cached);
       }
@@ -98,6 +100,7 @@ export default async function storyMetricsRoutes(app: FastifyInstance): Promise<
 
       // Cache for 2 minutes
       await app.redis.set(cacheKey, JSON.stringify(response), "EX", 120);
+      cacheMissesTotal.inc({ key_type: "story_metrics" });
       reply.header("X-Cache", "MISS");
 
       return response;

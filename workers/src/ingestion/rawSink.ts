@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 
 import { RawApiResponseRecord } from "./types";
+import { logger } from "../lib/logger";
 
 export interface RawResponseSink {
   persist(record: RawApiResponseRecord): Promise<void>;
@@ -9,12 +10,7 @@ export interface RawResponseSink {
 /** Development fallback sink: logs a compact summary without the full payload. */
 export class ConsoleRawResponseSink implements RawResponseSink {
   async persist(record: RawApiResponseRecord): Promise<void> {
-    console.log("[raw-response]", JSON.stringify({
-      itemId: record.itemId,
-      storyId: record.storyId,
-      checksum: record.checksum,
-      fetchedAt: record.fetchedAt
-    }));
+    logger.info({ itemId: record.itemId, storyId: record.storyId, checksum: record.checksum }, "raw response persisted (console sink)");
   }
 }
 

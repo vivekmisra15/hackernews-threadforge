@@ -2,6 +2,7 @@ import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 
 import { AppError } from "../errors";
 import { assembleTree, FlatComment } from "../lib/treeAssembler";
+import { cacheHitsTotal, cacheMissesTotal } from "../lib/metrics";
 
 interface StoryParams {
   id: string;
@@ -31,6 +32,7 @@ export default async function storyTreeRoutes(app: FastifyInstance): Promise<voi
       const cacheKey = `tree:${storyId}${maxDepth !== undefined ? `:d${maxDepth}` : ""}`;
       const cached = await app.redis.get(cacheKey);
       if (cached) {
+        cacheHitsTotal.inc({ key_type: "story_tree" });
         reply.header("X-Cache", "HIT");
         return JSON.parse(cached);
       }
@@ -97,6 +99,7 @@ export default async function storyTreeRoutes(app: FastifyInstance): Promise<voi
       // Cache with TTL based on story age
       const ttl = getTreeCacheTtl(story.time_unix);
       await app.redis.set(cacheKey, JSON.stringify(response), "EX", ttl);
+      cacheMissesTotal.inc({ key_type: "story_tree" });
       reply.header("X-Cache", "MISS");
 
       return response;
