@@ -84,6 +84,16 @@ Copy the following example files:
 - Shared components: loading spinner, skeleton cards, error/empty states, pagination
 - Production build: 220KB JS + 18KB CSS (70KB + 4KB gzipped)
 
+**Phase 5 — Complete**
+- `prom-client` metrics: HTTP request duration histogram, total request counter, cache hit/miss counters, API error counter, default Node.js process metrics
+- `GET /metrics` Prometheus scrape endpoint (no /v1 prefix, excluded from rate limiting)
+- Kubernetes-style health probes: `GET /health/live` (liveness — always 200) and `GET /health/ready` (readiness — DB + Redis ping with 503 on failure)
+- `@fastify/rate-limit`: 120 req/min global limit on all API routes
+- `X-Request-Id` correlation header on every response (Fastify UUID request ID forwarded)
+- Pino structured JSON logger in workers (replaces all `console.log/error` calls)
+- Prometheus + Grafana added to `docker-compose.yml` (Prometheus on :9090, Grafana on :3001)
+- `config/prometheus.yml` scrape config targeting backend `/metrics` endpoint
+
 ## Next implementation steps
 
-- Phase 5: Observability hardening — structured logging, metrics, distributed tracing
+- Phase 6: Comprehensive testing — unit, integration, API, database, and performance tests

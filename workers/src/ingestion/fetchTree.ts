@@ -1,5 +1,6 @@
 import { getExponentialBackoffDelay, sleep } from "./backoff";
 import { WorkerConfig } from "../config";
+import { logger } from "../lib/logger";
 import { computePayloadChecksum, RawResponseSink } from "./rawSink";
 import { HnItem } from "./types";
 
@@ -84,11 +85,7 @@ export class HnTreeFetcher {
       } catch (error) {
         const isLastAttempt = attempt === this.config.INGESTION_RETRY_LIMIT;
         if (isLastAttempt) {
-          console.error("[ingestion] failed after retries", {
-            itemId,
-            endpoint,
-            error: error instanceof Error ? error.message : String(error)
-          });
+          logger.error({ itemId, endpoint, err: error instanceof Error ? error.message : String(error) }, "ingestion failed after retries");
           return null;
         }
 

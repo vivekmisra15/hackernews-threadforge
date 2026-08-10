@@ -6,21 +6,49 @@ export default async function healthRoutes(
   app: FastifyInstance,
   opts: { config: AppConfig }
 ): Promise<void> {
-  app.get("/health", async () => {
-    return {
-      status: "ok",
-      service: "threadforge-backend",
-      timestamp: new Date().toISOString()
-    };
+  // Liveness probe — always 200 if the process is alive
+  app.get("/health/live", async () => ({ status: "ok" }));
+
+  // Readiness probe — checks DB and Redis connectivity before accepting traffic
+  app.get("/health/ready", async (_request, reply) => {
+    const checks: Record<string, string> = {};
+    let ready = true;
+
+    try {
+      await app.db.query("SELECT 1");
+      checks.postgres = "ok";
+    } catch {
+      checks.postgres = "error";
+      ready = false;
+    }
+
+    try {
+      await app.redis.ping();
+      checks.redis = "ok";
+    } catch {
+      checks.redis = "error";
+      ready = false;
+    }
+
+    const statusCode = ready ? 200 : 503;
+    return reply.status(statusCode).send({
+      status: ready ? "ready" : "not_ready",
+      checks
+    });
   });
 
-  app.get("/v1/status", async () => {
-    return {
-      environment: opts.config.NODE_ENV,
-      dependencies: {
-        databaseUrlConfigured: Boolean(opts.config.DATABASE_URL),
-        redisUrlConfigured: Boolean(opts.config.REDIS_URL)
-      }
-    };
-  });
+  // Backwards-compatible root health endpoint
+  app.get("/health", async () => ({
+    status: "ok",
+    service: "threadforge-backend",
+    timestamp: new Date().toISOString()
+  }));
+
+  app.get("/v1/status", async () => ({
+    environment: opts.config.NODE_ENV,
+    dependencies: {
+      databaseUrlConfigured: Boolean(opts.config.DATABASE_URL),
+      redisUrlConfigured: Boolean(opts.config.REDIS_URL)
+    }
+  }));
 }

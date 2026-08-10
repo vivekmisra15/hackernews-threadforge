@@ -4,6 +4,7 @@ import { loadWorkerConfig } from "./config";
 import { getPool, closePool } from "./db/pool";
 import { HnTreeFetcher } from "./ingestion/fetchTree";
 import { InMemoryIdempotencyStore } from "./ingestion/idempotencyStore";
+import { logger } from "./lib/logger";
 import { PgRawResponseSink } from "./ingestion/pgRawSink";
 import { IngestionJob, TransformJob } from "./ingestion/types";
 import { createSilverWorker } from "./transform/silverWorker";
@@ -64,17 +65,17 @@ const silverWorker = createSilverWorker(connection, pool, config.INGESTION_CONCU
 
 // ── Event logging ──────────────────────────────────────────────────────────
 ingestionWorker.on("completed", (job, result) => {
-  console.log("[ingestion-worker] completed", { jobId: job?.id, result });
+  logger.info({ jobId: job?.id, result }, "ingestion-worker completed");
 });
 ingestionWorker.on("failed", (job, error) => {
-  console.error("[ingestion-worker] failed", { jobId: job?.id, error: error.message });
+  logger.error({ jobId: job?.id, err: error.message }, "ingestion-worker failed");
 });
 
 silverWorker.on("completed", (job, result) => {
-  console.log("[silver-worker] completed", { jobId: job?.id, result });
+  logger.info({ jobId: job?.id, result }, "silver-worker completed");
 });
 silverWorker.on("failed", (job, error) => {
-  console.error("[silver-worker] failed", { jobId: job?.id, error: error.message });
+  logger.error({ jobId: job?.id, err: error.message }, "silver-worker failed");
 });
 
 // ── Graceful shutdown ──────────────────────────────────────────────────────
@@ -99,7 +100,7 @@ async function bootstrap(): Promise<void> {
       backoff: { type: "exponential", delay: config.INGESTION_BACKOFF_BASE_MS }
     }
   );
-  console.log("[bootstrap] ingestion job enqueued", { runId, storyId: 1 });
+  logger.info({ runId, storyId: 1 }, "bootstrap ingestion job enqueued");
 }
 
 void bootstrap();

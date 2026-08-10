@@ -2,6 +2,7 @@ import { Job, Worker } from "bullmq";
 import { Pool, PoolClient } from "pg";
 
 import { TransformJob } from "../ingestion/types";
+import { logger } from "../lib/logger";
 import { buildClosureRows } from "./closureBuilder";
 import { parseHnItem, ParsedComment, ParsedStory } from "./hnItemParser";
 
@@ -90,7 +91,7 @@ export function createSilverWorker(
             "REFRESH MATERIALIZED VIEW CONCURRENTLY story_metrics"
           );
         } catch (refreshErr) {
-          console.error("[silver] story_metrics refresh failed", refreshErr);
+          logger.error({ storyId, err: (refreshErr as Error).message }, "story_metrics refresh failed");
         }
 
         return {

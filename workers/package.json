@@ -15,6 +15,7 @@
   "dependencies": {
     "bullmq": "^5.16.0",
     "pg": "^8.13.3",
+    "pino": "^9.6.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
