@@ -118,7 +118,7 @@ export function createSilverWorker(
  * so that every parent comment is positioned before its children.
  * O(n) using a children-by-parent index.
  */
-function sortCommentsBfs(comments: ParsedComment[], storyId: number): ParsedComment[] {
+export function sortCommentsBfs(comments: ParsedComment[], storyId: number): ParsedComment[] {
   const byId = new Map(comments.map((c) => [c.id, c]));
 
   // Build children index
