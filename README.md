@@ -1,6 +1,44 @@
 # HackerNews ThreadForge
 
-ThreadForge is a production-oriented medallion data product that ingests Hacker News recursively and serves analytics-ready APIs.
+> **Transform fragmented Hacker News API responses into a production-ready analytical data product.**
+
+## Why this project exists
+
+The Hacker News Firebase API returns every story and comment as an individual JSON object. Each object knows only its immediate children. Reconstructing a full discussion thread — potentially thousands of nested comments — requires hundreds of recursive async requests, careful deduplication, and a schema designed to answer hierarchy queries efficiently.
+
+This is not a Hacker News viewer. It is an **architecture-first project** that uses HN as a realistic, publicly available data source to demonstrate how a production engineering team would turn a fragmented external API into a reliable analytical data product.
+
+## What it demonstrates
+
+Every layer of the stack is exercised with intent:
+
+| Discipline | Where it appears |
+|---|---|
+| Recursive algorithms | BFS tree traversal; closure table construction |
+| Async programming | Concurrent HTTP fetch pool with bounded concurrency |
+| Resilient ingestion | Retry + exponential backoff + idempotency + checksum dedup |
+| Data engineering | Bronze → Silver → Gold medallion pipeline |
+| Relational modelling | Normalised schema; adjacency list + closure table hybrid |
+| Hierarchical query optimisation | Closure table indexed for O(1) subtree and ancestor lookups |
+| API design | Semantic endpoints that return fully assembled structures |
+| Frontend architecture | Virtualised recursive comment rendering; server/client state separation |
+| Observability | Prometheus metrics; structured pino logging; Kubernetes-style health probes |
+
+## Architecture — Bronze → Silver → Gold
+
+```
+HN Firebase API
+      ↓  (recursive async fetch, retry, dedup)
+  BRONZE  — raw JSON responses, immutable, append-only
+      ↓  (typed parse, BFS sort, transactional upsert)
+  SILVER  — normalised relational model + closure table hierarchy
+      ↓  (pre-assembled responses, Redis caching)
+   GOLD   — semantic REST APIs consumed by the React frontend
+```
+
+The frontend never reconstructs the hierarchy. The backend assembles; the frontend renders.
+
+---
 
 ## Current implementation status
 
