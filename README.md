@@ -1,42 +1,59 @@
 # HackerNews ThreadForge
 
-> **Transform fragmented Hacker News API responses into a production-ready analytical data product.**
+ThreadForge turns Hacker News discussion threads into a queryable analytical dataset. It runs as four parts: an ingestion worker, a transform worker, a REST API, and a React frontend.
 
-## Why this project exists
+## The Hacker News API
 
-The Hacker News Firebase API returns every story and comment as an individual JSON object. Each object knows only its immediate children. Reconstructing a full discussion thread — potentially thousands of nested comments — requires hundreds of recursive async requests, careful deduplication, and a schema designed to answer hierarchy queries efficiently.
+The Hacker News Firebase API returns one JSON object per item, each at its own URL. A comment lists only the IDs of its direct replies. No endpoint returns a whole thread, so a thread with 800 comments takes 801 requests. Items can be edited or deleted after they are published, and they arrive in no guaranteed order.
 
-This is not a Hacker News viewer. It is an **architecture-first project** that uses HN as a realistic, publicly available data source to demonstrate how a production engineering team would turn a fragmented external API into a reliable analytical data product.
+Assembling that tree on demand works for one reader on one story. It stops working when several readers request the same large thread, and it cannot answer questions that span stories at all.
 
-## What it demonstrates
+## The API as a source system
 
-Every layer of the stack is exercised with intent:
+Treat the API as a source system rather than as a backend. Data is fetched once, stored, and afterwards read from storage. That moves the problem from displaying a thread to building a dataset, and the rest of the architecture follows from it.
 
-| Discipline | Where it appears |
+## Bronze, Silver, Gold
+
+Three layers, each with one job.
+
+| Layer | What it holds | What it guarantees | What it does not do |
+|---|---|---|---|
+| Bronze | API responses stored as received, with a SHA-256 content checksum | Source data is kept; a faulty transform is re-run against it without re-fetching from HN | No parsing, no field renaming, no interpretation |
+| Silver | Typed users, stories, comments, and the comment hierarchy | Ancestry is recorded explicitly rather than inferred at query time | Serves no traffic directly |
+| Gold | The `story_metrics` materialized view | Aggregates are computed before the request arrives | Holds nothing that Silver cannot rebuild |
+
+Bronze rows are unique on `(item_id, checksum)`. Re-fetching unchanged content is ignored; changed content writes a new row, so edits to a comment leave a trail. Silver writes are `INSERT … ON CONFLICT DO UPDATE`, and deletions are recorded as `is_deleted = TRUE` rather than removing the row.
+
+## Comment hierarchy
+
+Comments carry a `parent_comment_id`, but it has no foreign key on it — migration 003 drops that constraint so BFS ingestion is not forced into a write order. The `comment_closure` table is the authority. It stores one row for every ancestor-descendant pair along with the depth between them.
+
+That costs roughly two to three rows per comment. In exchange, "every reply beneath this comment" and "how deep does this thread go" are equality joins rather than recursive queries, and the table is rebuilt deterministically from the comment rows if it is ever lost.
+
+## Endpoints
+
+Three data endpoints:
+
+| Endpoint | Returns |
 |---|---|
-| Recursive algorithms | BFS tree traversal; closure table construction |
-| Async programming | Concurrent HTTP fetch pool with bounded concurrency |
-| Resilient ingestion | Retry + exponential backoff + idempotency + checksum dedup |
-| Data engineering | Bronze → Silver → Gold medallion pipeline |
-| Relational modelling | Normalised schema; adjacency list + closure table hybrid |
-| Hierarchical query optimisation | Closure table indexed for O(1) subtree and ancestor lookups |
-| API design | Semantic endpoints that return fully assembled structures |
-| Frontend architecture | Virtualised recursive comment rendering; server/client state separation |
-| Observability | Prometheus metrics; structured pino logging; Kubernetes-style health probes |
+| `GET /v1/story/:id/tree` | The full discussion as a nested tree, with depth attached to each comment and optional pruning via `maxDepth`. |
+| `GET /v1/story/:id/metrics` | Comment totals, participant count, top-level count, and the depth distribution for one story. |
+| `GET /v1/analytics/trending` | The last 48 hours of stories ranked by `score / (age_hours + 2)^1.5`, paginated. |
 
-## Architecture — Bronze → Silver → Gold
+The API assembles the tree before responding. The frontend renders what it is given and does not reconstruct the hierarchy itself.
 
-```
-HN Firebase API
-      ↓  (recursive async fetch, retry, dedup)
-  BRONZE  — raw JSON responses, immutable, append-only
-      ↓  (typed parse, BFS sort, transactional upsert)
-  SILVER  — normalised relational model + closure table hierarchy
-      ↓  (pre-assembled responses, Redis caching)
-   GOLD   — semantic REST APIs consumed by the React frontend
-```
+Alongside those: `GET /health/live` and `GET /health/ready` for liveness and readiness, `GET /v1/status` for configuration, and `GET /metrics` for Prometheus.
 
-The frontend never reconstructs the hierarchy. The backend assembles; the frontend renders.
+## Metrics and health checks
+
+The backend exports five application metrics: `http_request_duration_seconds`, `http_requests_total`, `cache_hits_total`, `cache_misses_total`, and `api_errors_total`. Read them against each other rather than one at a time. A rise in cache misses is one thing that can account for a rise in request duration; either number on its own says little.
+
+`/health/ready` pings PostgreSQL and Redis and returns 503 if either is unreachable, which keeps traffic off the service while a dependency is down. Every response carries an `X-Request-Id` header for correlation.
+
+## Further reading
+
+- `docs/DATA_STRATEGY.md` — the reasoning behind each layer, the four hierarchy storage strategies that were considered, and the design decision records.
+- `.learning/` — a generated walkthrough of the same material for a non-developer reader. Regenerate with `npm run learning:refresh`.
 
 ---
 
@@ -56,50 +73,6 @@ The frontend never reconstructs the hierarchy. The backend assembles; the fronte
 - Closure table builder: builds full ancestry chain for every new comment using the standard two-query insert pattern
 - Three PostgreSQL migrations: Bronze/Silver schema, Gold materialized view, constraint refinements
 - Data strategy documentation in `docs/DATA_STRATEGY.md`
-
-## Repository layout
-
-- backend: Fastify API service
-- workers: ingestion and background workers
-- database: SQL migrations and data model artifacts
-- frontend: React + Vite + Tailwind UI
-- tests: consolidated test assets
-- docs: architecture and operational documentation
-- scripts: operational helper scripts
-
-## Local development
-
-### 1. Install dependencies
-
-npm install
-
-### 2. Start local infrastructure
-
-docker compose up -d
-
-### 3. Apply migrations
-
-chmod +x scripts/apply-migrations.sh
-./scripts/apply-migrations.sh
-
-### 4. Run backend
-
-npm run dev --workspace backend
-
-### 5. Run workers
-
-npm run dev --workspace workers
-
-### 6. Run frontend
-
-npm run dev --workspace frontend
-
-## Environment files
-
-Copy the following example files:
-
-- backend/.env.example
-- workers/.env.example
 
 **Phase 3 — Complete**
 - Backend wired to PostgreSQL (connection pool) and Redis (ioredis with TTL caching)
@@ -144,3 +117,61 @@ Copy the following example files:
 ## Next implementation steps
 
 - Phase 7: Frontend component tests (Vitest + Testing Library) and end-to-end tests (Playwright)
+
+---
+
+## Repository layout
+
+- backend: Fastify API service
+- workers: ingestion and background workers
+- database: SQL migrations and data model artifacts
+- frontend: React + Vite + Tailwind UI
+- tests: consolidated test assets
+- docs: architecture and operational documentation
+- scripts: operational helper scripts
+
+## Local development
+
+### 1. Install dependencies
+
+```bash
+npm install
+```
+
+### 2. Start local infrastructure
+
+```bash
+docker compose up -d
+```
+
+### 3. Apply migrations
+
+```bash
+chmod +x scripts/apply-migrations.sh
+./scripts/apply-migrations.sh
+```
+
+### 4. Run backend
+
+```bash
+npm run dev --workspace backend
+```
+
+### 5. Run workers
+
+```bash
+npm run dev --workspace workers
+```
+
+### 6. Run frontend
+
+```bash
+npm run dev --workspace frontend
+```
+
+## Environment files
+
+Copy the following example files:
+
+- backend/.env.example
+- workers/.env.example
