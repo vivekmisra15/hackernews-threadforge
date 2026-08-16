@@ -2,6 +2,7 @@
   "name": "hackernews-threadforge",
   "version": "1.0.0",
   "description": "HackerNews ThreadForge monorepo",
+  "license": "MIT",
   "private": true,
   "workspaces": [
     "backend",

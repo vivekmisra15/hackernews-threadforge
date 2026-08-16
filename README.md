@@ -175,3 +175,7 @@ Copy the following example files:
 
 - backend/.env.example
 - workers/.env.example
+
+## License
+
+MIT. See [LICENSE](LICENSE).
