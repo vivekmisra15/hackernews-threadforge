@@ -1078,16 +1078,16 @@ function generateMedallionDiagram() {
 \`\`\`mermaid
 flowchart LR
   subgraph Bronze[Bronze Layer - Capture]
-    B1[fetchTree.ts]\nRecursive API pull
-    B2[pgRawSink.ts]\nIdempotent insert
+    B1["fetchTree.ts<br/>Recursive API pull"]
+    B2["pgRawSink.ts<br/>Idempotent insert"]
     B3[(raw_responses)]
     B1 --> B2 --> B3
   end
 
   subgraph Silver[Silver Layer - Trust]
-    S1[silverWorker.ts]\nQueue consumer
-    S2[hnItemParser.ts]\nType mapping
-    S3[closureBuilder.ts]\nHierarchy lineage
+    S1["silverWorker.ts<br/>Queue consumer"]
+    S2["hnItemParser.ts<br/>Type mapping"]
+    S3["closureBuilder.ts<br/>Hierarchy lineage"]
     S4[(users/stories/comments/comment_closure)]
     S1 --> S2 --> S3 --> S4
   end
